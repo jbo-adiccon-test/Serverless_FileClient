@@ -1,92 +1,76 @@
  # **Code explanation**
-This is a FastAPI that reads all files in a certain folder on the PC
-and returns any arbitrary content when its name is given.
+This is a client that requests all files from a directory. The path of this directory is given in config.ini of the server.
+After creating a list of all files in the folder, it iterates through them and downloads them and writes them in a folder 
+which its path is given in client config.ini
 
 ## Read all files
-This part uses `configpasrser´ from Configparser library to read all the files 
-in the folder which its path is written in "config.ini".
+This part uses `configpasrser´ from Configparser library to read the path of the folder in which we want to save the files we have 
+fetched from the server.
 This way we can update the config.ini without modifying our Python code.
 
 ``` python
 import Configparser
 config= configparser.ConfigParser()
 config.read("config.ini")
-path= config["files"]["path"] # Access section:files and key:path and gives  its value:path
-
-# This part checks if the path actually exits and return an error if not:
-import os
-if os.path.exists(path): 
-    path=path
-else:
-    print("oops! wroooong path!But iluvu anyways its ok!")
+path= config["savepath"]["path"] # Access section:savepath and key:path and gives  its value:path
 
 ```
-## Creat an object of FastAPI
+## Class client
+Requires base URL which is the address of the server and savepath which is the path from config.ini and the files will be saved there.
 ``` python
-from fastapi import FastAPI
-app = FastAPI()  
+class client:
+    
+    def __init__(self,base_url:str,savepath:str):
+        self.base_url=base_url
+        self.savepath=savepath
 ```
 
-## Get all files
-Simple get command to get the files and return them in a dictionary in a jason.
+### Get all files
+Simple get command to get the all file names and return them in a list.
 ``` python
 
-@app.get("/files")  # Defines a GET endpoint at /files
-def get_files():
-    files_list=os.listdir(path)
-    return {"files":files_list}
+    def get_all_files(self):
+        rsp=requests.get(f"{self.base_url}/files") #Make a request to a web page, and print the response text:
+        return rsp.json().get("files",[])
+
 ```
 
-## Get the content of the files
-get command to get the content of any file when providing its name
+### Get the content of one file and save it in savepath
+Uses requests library to get the content a file  when providing its name. Then writes them in a folder in savepath.
 
 ``` python 
 
-from fastapi import Query
-#  Used to define and validate query parameters in endpoints
+    def get_file(self, filename):
+        rsp=requests.get(f"{self.base_url}/content", params={"name":filename}) #stream:download the file in chunks , stream=True
+        full_savepath = os.path.join(self.savepath, filename)
+        print(full_savepath)
+        with open(full_savepath, "wb") as f:
+            f.write(rsp.content)
+        print(f"{filename} saved in {full_savepath}")    
 
-from fastapi.responses import FileResponse
-# FileResponse is used to return files of any format(image,jason,etc.) as downloadable responses
-
-@app.get("/content")  
-def get_content(name: str=Query(...)):
-    #Tells FastAPI "this value should come from the URL as a query parameter.
-    content_path=os.path.join(path,name)
-    return FileResponse(content_path)
+```
+### Iterate through all files and save them all
+Calls get_file() for each file in the list of files created by get_all_files()
+```python
+    def dl_all_files(self):
+        for filename in self.get_all_files():
+            self.get_file(filename)
 
 ```
 # **How to run the code**
 ## Start the FastAPI server 
-
-1. Open "config.ini" and update the path to your folder
-2. In "main.py" open terminal
-   - Check that the current directory is the directory in which main.py is     written
-   - Install uvicorn : pip install uvicorn
-   - Type: uvicorn main:app --reload to start the FastApi
-   - Copy the given URL that the server is running on.
-
-## CLI Access
-You can directly access the following endpoints by appending them to the base URL and type it in the terminal using curl commands:
-
-- `/files` — Returns a list of files
-Example: `curl http://127.0.0.1:8000/files`
-
-- `/content` — Returns content information
-Example URL: `http://127.0.0.1:8000/content?name="try.txt"`
-
-- **Examples Overview**
-
-<img src="terminal_pic.png" alt="terminal overview" width=800>
-
-
-## GUI (Swagger UI) Access
-FastAPI automatically generates interactive API documentation using Swagger UI.
-- Access it by adding `/docs` to the base URL and open it on your browser.
-Example URL: `http://127.0.0.1:8000/docs`
-- You can then execute Get commands and see results
-
-- **Example Overview**
-
-
-<img src="GUI_pic.png" alt="GUI" width="800"/>
+1. Open "config.ini" of the server and update the path to where it should read data from.
+2. In "server.py" open terminal
+   - Type: uvicorn server:app --reload to start the FastApi
+   - Copy the given URL that the server is running on. It is the base URL that should be passed to client.
+## Creat client instance
+3. Open "config.ini" of the client and update the path to where you want to save the data.
+4. Creat a client: 
+```python
+client=client("base_url",path) # The path is already given from "config.ini", base_url is a string and is the URL copied from the server
+```
+5. Call the function that activates client:
+```python
+client.dl_all_files()
+```
 

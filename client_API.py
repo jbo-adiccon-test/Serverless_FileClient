@@ -1,5 +1,7 @@
 '''
-This is a client that requests all files from 
+This is a client that requests all files from a directory. The path of this directory is given in config.ini of the server.
+After creating a list of all files in the folder, it iterates through them and downloads them and writes them in a folder 
+which its path is given in client config.ini
 '''
 
 
@@ -10,7 +12,7 @@ import requests
 import os
 import configparser
 
-
+'''Gets the path where ir should save the files from congig.ini , section:savepath'''
 config= configparser.ConfigParser()
 config.read("config.ini")
 path= config["savepath"]["path"]
@@ -21,7 +23,7 @@ if os.path.exists(path):
 
 class client:
     
-    def __init__(self,base_url,savepath):
+    def __init__(self,base_url:str,savepath:str):
         self.base_url=base_url
         self.savepath=savepath
     def get_all_files(self):
